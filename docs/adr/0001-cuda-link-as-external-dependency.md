@@ -12,9 +12,9 @@ relative-import patches re-applied on every re-vendor) and the dependency seam w
 dishonest — `wrapper.py` hard-imported `cuda_link` while `setup.py` never declared it.
 
 We now **depend solely on the pip-installed `cuda-link`** (declared in `setup.py` as a direct
-wheel-URL pin — `cuda-link @ https://github.com/forkni/cuda-link/releases/download/v2.2.0/cuda_link-2.2.0-cp311-cp311-win_amd64.whl`
+wheel-URL pin — `cuda-link @ https://github.com/forkni/cuda-link/releases/download/v2.3.1/cuda_link-2.3.1-cp311-cp311-win_amd64.whl`
 — exposed via the `cuda_ipc` optional extra). The TouchDesigner side consumes the same installed package through
-`CUDALinkBootstrap`'s **library mode** (in the pinned cuda-link 2.2.0, a layered resolver: the
+`CUDALinkBootstrap`'s **library mode** (in the pinned cuda-link 2.3.1, a layered resolver: the
 Base Folder passed by `StreamDiffusionExt._prepare_cuda_link`, then `<project.folder>`, then
 `CUDALINK_LIB_PATH`, then `sys.path` — it injects the matching venv onto TD's `sys.path` and
 aliases the 14 bare module names used by TD DATs), so the TD DAT mirror inside the repo is
@@ -37,9 +37,9 @@ no longer needed either.
 - IPC is an **optional feature**: `pip install -e .[cuda_ipc]`. The `wrapper.py` imports
   are lazy/in-method so the core package installs and runs without cuda-link.
 - The `github.com/forkni/cuda-link` release **must publish the exact wheel asset** the pin names
-  or clean installs fail. Current pin in `setup.py`: **`v2.2.0`**'s
-  `cuda_link-2.2.0-cp311-cp311-win_amd64.whl` — verified present in the `v2.2.0` release
-  (published 2026-11-24) via `gh release view v2.2.0 --repo forkni/cuda-link --json assets`
+  or clean installs fail. Current pin in `setup.py`: **`v2.3.1`**'s
+  `cuda_link-2.3.1-cp311-cp311-win_amd64.whl` — verified present in the `v2.3.1` release
+  (published 2026-11-28) via `gh release view v2.3.1 --repo forkni/cuda-link --json assets`
   before this pin was pushed.
 - **Pinned to the wheel URL, not the VCS tag.** An earlier draft of this pin used
   `cuda-link @ git+https://github.com/forkni/cuda-link@v1.12.1`, which looks equivalent but
@@ -265,6 +265,21 @@ no longer needed either.
     `slot_copy_done()` reports its copy complete (else `drain()`). This closes the source-buffer
     lifetime race that made async export unsafe for SDTD. `cleanup_cuda_ipc()` drains before
     `close()`.
+- **2.3.1 (2026-11-28 pin bump; no protocol change from 2.0.0):** per the
+  [cuda-link 2.3.0 and 2.3.1 release notes](https://github.com/forkni/cuda-link/releases/tag/v2.3.1)
+  and cuda-link ADR-0018:
+  - *The version stamp is a minimum, not an exact match.* The `.tox` activates any cuda-link
+    install of the same major at `MIRROR_VERSION` (`2.3.1`) or newer. Another major, or an older
+    install, is still refused. Two projects on different operator versions can now share one
+    venv: the older operator no longer reinstalls its own wheel over a newer one. This pin is
+    the minimum a fresh install gets, not a ceiling.
+  - *Glue floor.* cuda-link declares the lowest `.tox` glue it supports
+    (`__td_glue_min__`, `2.0.0`). An operator below it is refused with `glue_too_old`: update the
+    operator, never downgrade the wheel. The operator's one-click update makes no offer then.
+  - *Routine `.tox` lines print to stdout again* (2.3.1). In 2.3.0 they logged at WARNING, and
+    TouchDesigner showed the stderr record as a warning or script error on healthy operators.
+  - SDTD consequences: none server-side. No name `wrapper.py`, `_ipc_export.py` or
+    `td_manager.py` imports changed.
 - Library mode no longer depends on an environment variable. Since cuda-link 1.13.0 the
   bootstrap resolves the install from the Base Folder the operator passes in (falling back to
   the project folder, then `CUDALINK_LIB_PATH` for legacy setups, then `sys.path`), injects it
